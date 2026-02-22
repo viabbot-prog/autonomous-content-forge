@@ -2,7 +2,6 @@ import streamlit as st
 import yt_dlp
 import google.generativeai as genai
 import os
-import json
 import time
 
 st.set_page_config(page_title="ContentForge AI", page_icon="✍️")
@@ -28,30 +27,34 @@ def download_subs(url):
     }
     
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        info = ydl.extract_info(url, download=False)
-        video_id = info['id']
-        # Actually download now
-        ydl.download([url])
-        
-        # Find the vtt file
-        # It usually saves as subtitle_VIDEOID.en.vtt
-        vtt_file = f"subtitle_{video_id}.en.vtt"
-        
-        # If not found, try generic
-        if not os.path.exists(vtt_file):
-             # Try listing dir to find it
-             for f in os.listdir('.'):
-                 if f.startswith(f"subtitle_{video_id}") and f.endswith(".vtt"):
-                     vtt_file = f
-                     break
-        
-        if os.path.exists(vtt_file):
-            with open(vtt_file, 'r', encoding='utf-8') as f:
-                content = f.read()
-            # Cleanup
-            os.remove(vtt_file)
-            return content
-        else:
+        try:
+            info = ydl.extract_info(url, download=False)
+            video_id = info['id']
+            # Actually download now
+            ydl.download([url])
+            
+            # Find the vtt file
+            # It usually saves as subtitle_VIDEOID.en.vtt
+            vtt_file = f"subtitle_{video_id}.en.vtt"
+            
+            # If not found, try generic
+            if not os.path.exists(vtt_file):
+                 # Try listing dir to find it
+                 for f in os.listdir('.'):
+                     if f.startswith(f"subtitle_{video_id}") and f.endswith(".vtt"):
+                         vtt_file = f
+                         break
+            
+            if os.path.exists(vtt_file):
+                with open(vtt_file, 'r', encoding='utf-8') as f:
+                    content = f.read()
+                # Cleanup
+                os.remove(vtt_file)
+                return content
+            else:
+                return None
+        except Exception as e:
+            st.error(f"Download Error: {e}")
             return None
 
 if st.button("Generate Blog Post"):
@@ -61,7 +64,7 @@ if st.button("Generate Blog Post"):
         st.error("Please enter a YouTube URL.")
     else:
         try:
-            with st.spinner("Fetching transcript (this might take 10s)..."):
+            with st.spinner("Fetching transcript (using yt-dlp)..."):
                 transcript_text = download_subs(video_url)
             
             if not transcript_text:
@@ -69,7 +72,8 @@ if st.button("Generate Blog Post"):
                  st.stop()
 
             genai.configure(api_key=api_key)
-            model = genai.GenerativeModel('gemini-1.5-flash')
+            # UPDATED: Use a valid model from the user's available list
+            model = genai.GenerativeModel('gemini-2.0-flash') 
             
             prompt = f"""
             You are an expert technical writer. Turn the following YouTube VTT transcript into a high-quality, engaging blog post.
@@ -77,7 +81,7 @@ if st.button("Generate Blog Post"):
             Use Markdown formatting. Include a catchy title, introduction, key takeaways, and a conclusion.
             
             Transcript VTT:
-            {transcript_text[:25000]} 
+            {transcript_text[:30000]} 
             """
             
             with st.spinner("Generating content..."):
