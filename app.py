@@ -7,7 +7,13 @@ st.set_page_config(page_title="ContentForge AI", page_icon="✍️")
 
 st.title("✍️ ContentForge AI: YouTube to Blog")
 
-api_key = st.text_input("Enter Google Gemini API Key", type="password")
+# Load secrets if available
+try:
+    gemini_key = st.secrets["GEMINI_API_KEY"]
+except (KeyError, FileNotFoundError):
+    gemini_key = None
+
+api_key = st.text_input("Enter Google Gemini API Key", type="password", value=gemini_key if gemini_key else "")
 video_url = st.text_input("Enter YouTube Video URL")
 
 if st.button("Generate Blog Post"):
@@ -25,16 +31,14 @@ if st.button("Generate Blog Post"):
                 st.error("Invalid YouTube URL format.")
                 st.stop()
             
-            # Fix: Use the class correctly or the static method if available, 
-            # but YouTubeTranscriptApi is a class with static methods.
-            # The error suggests we might need to instantiate or call it differently depending on version.
-            # Standard usage is YouTubeTranscriptApi.get_transcript(video_id)
+            # Explicitly import and use the static method directly to avoid instance confusion
+            from youtube_transcript_api import YouTubeTranscriptApi as yta
             
-            transcript_list = YouTubeTranscriptApi.get_transcript(video_id)
+            transcript_list = yta.get_transcript(video_id)
             transcript_text = " ".join([i['text'] for i in transcript_list])
             
             genai.configure(api_key=api_key)
-            model = genai.GenerativeModel('gemini-1.5-flash') # Updated to faster/better model
+            model = genai.GenerativeModel('gemini-1.5-flash')
             
             prompt = f"""
             You are an expert technical writer. Turn the following YouTube transcript into a high-quality, engaging blog post.
@@ -50,3 +54,4 @@ if st.button("Generate Blog Post"):
                 
         except Exception as e:
             st.error(f"Error: {e}")
+            # st.exception(e) # Uncomment for full traceback
